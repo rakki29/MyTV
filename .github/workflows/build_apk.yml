@@ -138,14 +138,14 @@ jobs:
         run: |
           python3 -c "import json, os; [json.load(open(p, encoding='utf-8')) for p in ('channels_source.json', 'playlist.json', 'app/src/main/res/raw/default_playlist.json') if os.path.exists(p)]"
 
-      - name: Run unit tests and build Debug APK
+      - name: Run unit tests and build Fast APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+            ./gradlew testDebugUnitTest assembleFast --no-daemon --stacktrace
           else
-            gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
+            gradle testDebugUnitTest assembleFast --no-daemon --stacktrace
           fi
 
       - name: Prepare MyTV-debug.apk artifact
@@ -154,9 +154,9 @@ jobs:
           mkdir -p "${GITHUB_WORKSPACE}/build_artifacts"
           APP_VERSION="$(python3 -c "import re; s=open('app/build.gradle.kts', encoding='utf-8').read(); m=re.search(r'versionName\\s*=\\s*\"([^\"]+)\"', s); print(m.group(1) if m else '1.0.0')")"
           echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
-          APK_FILE="$(find app/build/outputs/apk/debug -maxdepth 2 -name '*.apk' ! -name '*-unaligned.apk' | head -n 1)"
+          APK_FILE="$(find app/build/outputs/apk/fast app/build/outputs/apk/debug -maxdepth 2 -name '*.apk' ! -name '*-unaligned.apk' 2>/dev/null | head -n 1)"
           if [ -z "$APK_FILE" ] || [ ! -f "$APK_FILE" ]; then
-            echo "Error: Debug APK was not generated under app/build/outputs/apk/debug" >&2
+            echo "Error: APK was not generated under app/build/outputs/apk/fast or debug" >&2
             exit 1
           fi
           CERT_SHA256="$("$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs "$APK_FILE" | awk -F': ' '/SHA-256 digest/{print tolower($2); exit}')"
@@ -170,7 +170,7 @@ jobs:
           cp "$APK_FILE" "${GITHUB_WORKSPACE}/build_artifacts/MyTV-debug.apk"
           cp "$APK_FILE" "${GITHUB_WORKSPACE}/build_artifacts/MyTV-v${APP_VERSION}.apk"
           {
-            echo "### MyTV Debug APK Built"
+            echo "### MyTV Fast APK Built"
             echo "- **Version:** \`v${APP_VERSION}\`"
             echo "- **Source:** \`${GITHUB_REF_NAME}\` (\`${GITHUB_SHA}\`)"
             echo "- **Artifact:** \`MyTV-v${APP_VERSION}.apk\`"
